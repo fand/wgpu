@@ -112,6 +112,18 @@ impl CompilationContext<'_> {
 }
 
 impl super::Device {
+    /// Get a reference to the glow context.
+    #[cfg(any(native, Emscripten))]
+    pub fn glow_context(&self) -> super::AdapterContextLock<'_> {
+        self.shared.context.lock()
+    }
+
+    /// Get a reference to the glow context.
+    #[cfg(webgl)]
+    pub fn glow_context(&self) -> &glow::Context {
+        self.shared.context.lock()
+    }
+
     /// # Safety
     ///
     /// - `name` must be created respecting `desc`

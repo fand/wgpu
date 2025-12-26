@@ -123,6 +123,10 @@ use parking_lot::Mutex;
 
 use arrayvec::ArrayVec;
 use glow::HasContext;
+
+// Re-export glow for external access to glow types (e.g., glow::Texture)
+pub use glow;
+
 use naga::FastHashMap;
 
 use crate::{CopyExtent, TextureDescriptor};
@@ -266,6 +270,35 @@ pub struct TextureFormatDesc {
     pub internal: u32,
     pub external: u32,
     pub data_type: u32,
+}
+
+impl TextureFormatDesc {
+    /// Create TextureFormatDesc for common RGBA8 format
+    pub fn rgba8() -> Self {
+        Self {
+            internal: glow::RGBA8,
+            external: glow::RGBA,
+            data_type: glow::UNSIGNED_BYTE,
+        }
+    }
+
+    /// Create TextureFormatDesc for RGBA8 sRGB format
+    pub fn rgba8_srgb() -> Self {
+        Self {
+            internal: glow::SRGB8_ALPHA8,
+            external: glow::RGBA,
+            data_type: glow::UNSIGNED_BYTE,
+        }
+    }
+
+    /// Create TextureFormatDesc for BGRA8 format
+    pub fn bgra8() -> Self {
+        Self {
+            internal: glow::RGBA8,
+            external: glow::BGRA,
+            data_type: glow::UNSIGNED_BYTE,
+        }
+    }
 }
 
 struct AdapterShared {
@@ -444,6 +477,51 @@ impl Texture {
                 depth: 0,
             },
         }
+    }
+
+    /// Get raw glow::Texture handle if this is a texture (not renderbuffer)
+    pub fn raw_handle(&self) -> Option<glow::Texture> {
+        match self.inner {
+            TextureInner::Texture { raw, .. } => Some(raw),
+            _ => None,
+        }
+    }
+
+    /// Create a Texture wrapper from an existing glow::Texture handle.
+    /// SAFETY: The caller must ensure the raw texture is valid and compatible.
+    pub unsafe fn from_raw(
+        raw: glow::Texture,
+        desc: &TextureDescriptor,
+        format_desc: TextureFormatDesc,
+    ) -> Self {
+        let target = Self::get_info_from_desc(desc);
+        Self {
+            inner: TextureInner::Texture { raw, target },
+            drop_guard: None, // External texture, don't drop
+            mip_level_count: desc.mip_level_count,
+            array_layer_count: desc.size.depth_or_array_layers,
+            format: desc.format,
+            format_desc,
+            copy_size: CopyExtent {
+                width: desc.size.width,
+                height: desc.size.height,
+                depth: desc.size.depth_or_array_layers,
+            },
+        }
+    }
+
+    /// Create a Texture wrapper from a raw WebGlTexture.
+    /// This registers the WebGlTexture in the glow context and wraps it.
+    /// SAFETY: The caller must ensure the raw texture is valid and compatible.
+    #[cfg(webgl)]
+    pub unsafe fn from_raw_webgl(
+        gl: &glow::Context,
+        raw_webgl: web_sys::WebGlTexture,
+        desc: &TextureDescriptor,
+        format_desc: TextureFormatDesc,
+    ) -> Self {
+        let raw = gl.texture_from_raw(raw_webgl);
+        Self::from_raw(raw, desc, format_desc)
     }
 
     /// Returns the `target`, whether the image is 3d and whether the image is a cubemap.

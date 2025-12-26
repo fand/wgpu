@@ -218,7 +218,7 @@ ordered-float = { workspace = true, optional = true }
 profiling = { workspace = true, optional = true, default-features = false }
 
 # Backend: GLES
-glow = { workspace = true, optional = true }
+glow = { git = "https://github.com/fand/glow", branch = "notan-wgpu-integration", optional = true }
 
 ########################
 ### Platform: Native ###

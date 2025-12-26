@@ -24,6 +24,11 @@ impl AdapterContext {
     pub fn lock(&self) -> &glow::Context {
         &self.glow_context
     }
+
+    /// Get raw WebGL2 context for direct WebGL operations
+    pub fn raw_context(&self) -> &web_sys::WebGl2RenderingContext {
+        &self.webgl2_context
+    }
 }
 
 #[derive(Debug)]
